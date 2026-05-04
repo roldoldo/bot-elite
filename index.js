@@ -20,11 +20,11 @@ const client = new Client({
   ]
 });
 
-// ⚙️ CONFIG (COLOQUE SEU NOVO TOKEN!)
-const TOKEN = process.env.TOKEN;
+// ⚙️ CONFIG
 const CATEGORY_ID = '1500374011962593460';
 const AVALIADOR_ROLE_ID = '1500373930454552638';
 const CANAL_PUBLICO_ID = '1500374239570563132';
+const CARGO_APROVADO_ID = '1500373937257840651'; // 👈 NOVO CARGO
 
 client.once('clientReady', () => {
   console.log(`✅ Bot online como ${client.user.tag}`);
@@ -40,9 +40,9 @@ client.on('messageCreate', async (message) => {
         'Preencha corretamente.\n\n' +
         '⚠️ **AVISO IMPORTANTE:**\n' +
         '• Caso seja reprovado espere 2 dias para tentar novamente.\n' +
-        '• O limite de elites é de 20 pessoas atualmente. \n' +
+        '• O limite de elites é de 20 pessoas atualmente.\n' +
         '• Aguarde aprovação.'
-      )
+      );
 
     const botao = new ButtonBuilder()
       .setCustomId('inscricao')
@@ -105,14 +105,13 @@ client.on('interactionCreate', async (interaction) => {
     const embed = new EmbedBuilder()
       .setTitle('📋 Nova Inscrição')
       .setDescription(
-        `Candidato: ${dados}\n\n'` +
+        `Candidato: ${dados}\n\n` +
         'Preencha corretamente.\n' +
         '⚠️ **AVISO IMPORTANTE:**\n' +
         '• Caso seja reprovado espere 2 dias para tentar novamente.\n' +
-        '• O limite de elites é de 20 pessoas atualmente. \n' +
+        '• O limite de elites é de 20 pessoas atualmente.\n' +
         '• Aguarde o avaliador.'
-      )
-
+      );
 
     const aprovar = new ButtonBuilder()
       .setCustomId(`aprovar_${interaction.user.id}_${dados}`)
@@ -141,15 +140,26 @@ client.on('interactionCreate', async (interaction) => {
     const [acao, userId, ...rest] = interaction.customId.split('_');
     const dados = rest.join('_');
 
-    // APROVAR
+    // ================= APROVAR =================
     if (acao === 'aprovar') {
 
-      const canalPublico = interaction.guild.channels.cache.get(CANAL_PUBLICO_ID);
+      // 👉 adicionar cargo
+      const membro = await interaction.guild.members.fetch(userId).catch(() => null);
 
-      canalPublico.send(`🎉 ${dados} foi aprovado na Elite AstroZ.`);
+      if (membro) {
+        await membro.roles.add(CARGO_APROVADO_ID).catch(() => {});
+      }
+
+      // 👉 mandar no canal público
+      const canalPublico = await interaction.guild.channels.fetch(CANAL_PUBLICO_ID).catch(() => null);
+
+      if (canalPublico) {
+        canalPublico.send(`🎉 ${dados} foi aprovado na Elite AstroZ.`);
+      }
 
       await interaction.reply({ content: '✅ Aprovado!', ephemeral: true });
 
+      // 👉 deletar canal
       setTimeout(() => {
         if (interaction.channel.deletable) {
           interaction.channel.delete().catch(() => {});
@@ -157,7 +167,7 @@ client.on('interactionCreate', async (interaction) => {
       }, 3000);
     }
 
-    // REPROVAR
+    // ================= REPROVAR =================
     if (acao === 'reprovar') {
 
       const user = await client.users.fetch(userId).catch(() => null);
